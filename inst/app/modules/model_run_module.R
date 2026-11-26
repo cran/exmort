@@ -1,4 +1,5 @@
 # Load necessary R packages
+source_module("modules/interface_language.R")
 library(shiny)
 library(dplyr)
 library(DT)
@@ -19,6 +20,8 @@ source_module("modules/ACM_zip.R")
 source_module("modules/ACM_arima.R")
 source_module("modules/ACM_gam.R")
 source_module("modules/ACM_karlinsky.R")
+source_module("modules/cause_data.R")
+source_module("modules/cause_analysis.R")
 
 # Single source of truth for the model line-up. Each entry drives the UI
 # checkbox, the run loop, the result aggregation, and the status table.
@@ -141,6 +144,8 @@ model_run_module_ui <- function(id) {
           width = 8,
           wellPanel(
             h4("Data Filtering"),
+            textOutput(ns("analysis_context")),
+            uiOutput(ns("cause_model_note")),
             fluidRow(
               column(width = 6,
                 h5("Sex:"),
@@ -230,6 +235,26 @@ model_run_module_server <- function(id, rv) {
       })
       outputOptions(output, "has_data", suspendWhenHidden = FALSE)
 
+      output$analysis_context <- renderText(em_context(rv))
+      output$cause_model_note <- renderUI({
+        if (is_cause_series(rv$merged_data)) {
+          tagList(
+            helpText(em_label("Monthly cause-specific analysis uses Historical Average and Negative Binomial. Other models remain available for all-cause data. Death/excess bounds are prediction intervals; P-score bounds reflect expected-mean uncertainty.")),
+            helpText(em_label("Historical Average is a descriptive seasonal baseline. Its prediction intervals missed many observed months in the example backtest. Check predictive performance before interpreting an interval as a surveillance threshold."))
+          )
+        }
+      })
+      observe({
+        cause_mode <- is_cause_series(rv$merged_data)
+        for (m in MODELS) {
+          if (cause_mode && !m$key %in% c("hist", "nb")) {
+            shinyjs::disable(model_input_id(m$key))
+          } else {
+            shinyjs::enable(model_input_id(m$key))
+          }
+        }
+      })
+
       # Apply per-model default values once at startup.
       observe({
         for (m in MODELS) {
@@ -270,7 +295,7 @@ model_run_module_server <- function(id, rv) {
         req(unique_sex())
         choices <- unique_sex()
         selected <- if ("Total" %in% choices) "Total" else choices
-        checkboxGroupInput(session$ns("sex"), NULL,
+        em_check_filter(session$ns("sex"), NULL,
           choices = choices,
           selected = selected
         )
@@ -280,7 +305,7 @@ model_run_module_server <- function(id, rv) {
         req(unique_age_group())
         choices <- unique_age_group()
         selected <- if ("Total" %in% choices) "Total" else choices
-        checkboxGroupInput(session$ns("age_group"), NULL,
+        em_check_filter(session$ns("age_group"), NULL,
           choices = choices,
           selected = selected
         )
@@ -317,7 +342,7 @@ model_run_module_server <- function(id, rv) {
       progress_message <- reactiveVal("")
 
       output$progress_text <- renderText({
-        progress_message()
+        em_tr(progress_message())
       })
 
       updateProgress <- function(value, message) {
@@ -335,7 +360,8 @@ model_run_module_server <- function(id, rv) {
 
       get_selected_models <- reactive({
         Filter(Negate(is.null), lapply(MODELS, function(m) {
-          if (isTRUE(input[[model_input_id(m$key)]])) m$label else NULL
+          supported <- !is_cause_series(rv$merged_data) || m$key %in% c("hist", "nb")
+          if (supported && isTRUE(input[[model_input_id(m$key)]])) m$label else NULL
         })) |> unlist(use.names = FALSE)
       })
 
@@ -347,9 +373,15 @@ model_run_module_server <- function(id, rv) {
         updateProgress(10, "Preparing data...")
         req(filtered_data())
         data <- filtered_data()
+        clear_mortality_results(rv)
+        if (length(selected_models) == 0L) {
+          shinyjs::enable("run")
+          updateProgress(0, "Select at least one supported model.")
+          return(NULL)
+        }
 
         if (nrow(data) == 0) {
-          shinyjs::html("progress-message", "Error: No data available after filtering")
+          shinyjs::html("progress-message", em_tr("Error: No data available after filtering"))
           shinyjs::delay(1500, {
             shinyjs::hide("progress-area")
             shinyjs::enable("run")
@@ -369,12 +401,12 @@ model_run_module_server <- function(id, rv) {
           if (!(m$label %in% selected_models)) next
 
           current_progress <- current_progress + progress_increment / 2
-          updateProgress(floor(current_progress), paste0("Running ", m$label, "..."))
+          updateProgress(floor(current_progress), sprintf(em_tr("Running %s..."), em_tr(m$label)))
           message("\n[INFO] Running ", m$label, "...")
           flush.console()
 
           results[[m$key]] <- tryCatch({
-            result <- m$fcn(data)
+            result <- if (is_cause_series(data)) run_cause_model(data, m$key) else m$fcn(data)
             if (is.null(result) || !is.data.frame(result)) {
               dplyr::tibble()
             } else {
@@ -386,7 +418,7 @@ model_run_module_server <- function(id, rv) {
           })
 
           current_progress <- current_progress + progress_increment / 2
-          updateProgress(floor(current_progress), paste0(m$label, " completed"))
+          updateProgress(floor(current_progress), sprintf(em_tr("%s completed"), em_tr(m$label)))
         }
 
         updateProgress(95, "Processing results...")
@@ -421,20 +453,20 @@ model_run_module_server <- function(id, rv) {
             ok  <- model_succeeded(res)
             err <- attr(res, "error")
             status_html <- if (ok) {
-              "<span style='color:green; font-weight:bold;'>&#10003; Success</span>"
+              paste0("<span style='color:green; font-weight:bold;'>&#10003; ", em_tr("Success"), "</span>")
             } else if (!is.null(err)) {
               paste0(
-                "<span style='color:red; font-weight:bold;'>&#10007; Failed</span>",
+                paste0("<span style='color:red; font-weight:bold;'>&#10007; ", em_tr("Failed"), "</span>"),
                 "<div style='font-size:11px; color:#666; margin-top:4px;'>",
-                htmltools::htmlEscape(err),
+                htmltools::htmlEscape(em_tr(err)),
                 "</div>"
               )
             } else {
-              "<span style='color:red; font-weight:bold;'>&#10007; Failed</span>"
+              paste0("<span style='color:red; font-weight:bold;'>&#10007; ", em_tr("Failed"), "</span>")
             }
             paste(
               "<tr>",
-              "<td style='padding:8px; text-align:left; border:1px solid #ddd;'>", model_name, "</td>",
+              "<td style='padding:8px; text-align:left; border:1px solid #ddd;'>", em_tr(model_name), "</td>",
               "<td style='padding:8px; text-align:left; border:1px solid #ddd;'>", status_html, "</td>",
               "</tr>"
             )
@@ -442,26 +474,26 @@ model_run_module_server <- function(id, rv) {
           
           model_results_table <- paste(
             "<div style='text-align:center; margin-bottom:15px;'>",
-            "<span style='font-size:18px; font-weight:bold;'>", success_count, " of ", total_count, " models completed successfully</span>",
+            "<span style='font-size:18px; font-weight:bold;'>", sprintf(em_tr("%d of %d models completed successfully"), success_count, total_count), "</span>",
             "</div>",
             "<table style='width:100%; border-collapse:collapse; margin-bottom:15px;'>",
             "<tr style='background-color:#f2f2f2;'>",
-            "<th style='padding:8px; text-align:left; border:1px solid #ddd;'>Model</th>",
-            "<th style='padding:8px; text-align:center; border:1px solid #ddd;'>Status</th>",
+            paste0("<th style='padding:8px; text-align:left; border:1px solid #ddd;'>", em_tr("Model"), "</th>"),
+            paste0("<th style='padding:8px; text-align:center; border:1px solid #ddd;'>", em_tr("Status"), "</th>"),
             "</tr>",
             paste(model_status_rows, collapse=""),
             "</table>",
             "<div style='text-align:center; font-style:italic; color:#666;'>",
-            "This window will close automatically in 15 seconds.",
+            em_tr("This window will close automatically in 15 seconds."),
             "</div>"
           )
 
           shinyalert::shinyalert(
-            title = "<span style='color:#2c3e50;'>Model Execution Results</span>",
+            title = paste0("<span style='color:#2c3e50;'>", em_tr("Model Execution Results"), "</span>"),
             text = model_results_table,
             type = "success", # Or "info" if some failed
             html = TRUE,
-            confirmButtonText = "OK",
+            confirmButtonText = em_tr("OK"),
             timer = 15000,
             animation = TRUE,
             size = "m",
@@ -496,11 +528,11 @@ model_run_module_server <- function(id, rv) {
             combined_results <- combined_results %>%
               mutate(across(all_of(existing_integer_cols), as.numeric))
 
-            if ("P_SCORE" %in% names(combined_results)) {
+            if ("P_SCORE" %in% names(combined_results) && !is_cause_series(data)) {
               combined_results <- combined_results %>% mutate(P_SCORE = round(as.numeric(P_SCORE), 2))
               if ("P_LOWER" %in% names(combined_results)) combined_results <- combined_results %>% mutate(P_LOWER = round(as.numeric(P_LOWER), 2))
               if ("P_UPPER" %in% names(combined_results)) combined_results <- combined_results %>% mutate(P_UPPER = round(as.numeric(P_UPPER), 2))
-            } else if (all(c("EXCESS_DEATHS", "EXP_DEATHS") %in% names(combined_results))) {
+            } else if (!"P_SCORE" %in% names(combined_results) && all(c("EXCESS_DEATHS", "EXP_DEATHS") %in% names(combined_results))) {
               combined_results <- combined_results %>%
                 mutate(P_SCORE = round(100 * EXCESS_DEATHS / EXP_DEATHS, 2))
               if (all(c("LOWER_LIMIT", "UPPER_LIMIT", "NO_DEATHS") %in% names(combined_results))) {
@@ -519,19 +551,20 @@ model_run_module_server <- function(id, rv) {
               }
             }
             
-            combined_results <- combined_results %>%
+            # Keep fractional expected values and coherent summaries for causes.
+            if (!is_cause_series(data)) combined_results <- combined_results %>%
               mutate(across(all_of(existing_integer_cols), round))
 
             cols_to_remove <- intersect(
               names(combined_results),
-              c("COUNTRY", "ISO3", "AREA", "CAUSE", "DATE_TO_SPECIFY_WEEK", "SE_IDENTIFIER")
+              c("DATE_TO_SPECIFY_WEEK", "SE_IDENTIFIER")
             )
             if (length(cols_to_remove) > 0) {
               combined_results <- combined_results %>% select(-all_of(cols_to_remove))
             }
             
             # Define desired column order, ensuring all columns exist
-            desired_cols <- c("WM_IDENTIFIER", "YEAR", "PERIOD", "SEX", "AGE_GROUP", 
+            desired_cols <- c("COUNTRY", "ISO3", "CAUSE", "AREA", "WM_IDENTIFIER", "YEAR", "PERIOD", "SEX", "AGE_GROUP",
                               "NO_DEATHS", "EXP_DEATHS", "LOWER_LIMIT", "UPPER_LIMIT", 
                               "EXCESS_DEATHS", "P_SCORE", "P_LOWER", "P_UPPER", # Added P_LOWER, P_UPPER
                               "event_index", "event_name", "SERIES", "Model")
@@ -584,11 +617,11 @@ model_run_module_server <- function(id, rv) {
             existing_integer_cols_sum <- intersect(names(combined_summary), possible_integer_cols_sum)
             existing_decimal_cols_sum <- intersect(names(combined_summary), possible_decimal_cols_sum)
 
-            if (length(existing_integer_cols_sum) > 0) {
+            if (!is_cause_series(data) && length(existing_integer_cols_sum) > 0) {
               combined_summary <- combined_summary %>%
                 mutate(across(all_of(existing_integer_cols_sum), ~ round(as.numeric(.))))
             }
-            if (length(existing_decimal_cols_sum) > 0) {
+            if (!is_cause_series(data) && length(existing_decimal_cols_sum) > 0) {
               combined_summary <- combined_summary %>%
                 mutate(across(all_of(existing_decimal_cols_sum), ~ round(as.numeric(.), 2)))
             }
@@ -619,11 +652,11 @@ model_run_module_server <- function(id, rv) {
           if (length(all_overall_summaries) > 0) {
             combined_overall <- dplyr::bind_rows(all_overall_summaries)
             # Apply formatting
-            if (length(existing_integer_cols_sum) > 0) { # Reusing col definitions from summary_by_event
+            if (!is_cause_series(data) && length(existing_integer_cols_sum) > 0) { # Reusing col definitions from summary_by_event
               combined_overall <- combined_overall %>%
                 mutate(across(all_of(intersect(names(combined_overall), existing_integer_cols_sum)), ~ round(as.numeric(.))))
             }
-            if (length(existing_decimal_cols_sum) > 0) {
+            if (!is_cause_series(data) && length(existing_decimal_cols_sum) > 0) {
               combined_overall <- combined_overall %>%
                 mutate(across(all_of(intersect(names(combined_overall), existing_decimal_cols_sum)), ~ round(as.numeric(.), 2)))
             }
@@ -651,7 +684,8 @@ model_run_module_server <- function(id, rv) {
             # Lowest AIC wins; rows with NA (e.g. Historical Average) are
             # not eligible for "Best".
             valid_aic <- aic_df$AIC[is.finite(aic_df$AIC)]
-            best_label <- if (length(valid_aic) > 0) {
+            minimum_models <- if (is_cause_series(data)) 2L else 1L
+            best_label <- if (length(valid_aic) >= minimum_models) {
               aic_df$Model[which(aic_df$AIC == min(valid_aic, na.rm = TRUE))[1]]
             } else NA_character_
             aic_df$Best <- aic_df$Model == best_label & !is.na(best_label)
@@ -671,10 +705,10 @@ model_run_module_server <- function(id, rv) {
             rv$model_aic       <- dplyr::tibble()
             rv$best_model      <- NA_character_
              shinyalert::shinyalert(
-                title = "No Model Results",
-                text = "None of the selected models produced any output. Please check your data and model configurations.",
+                title = em_tr("No Model Results"),
+                text = em_tr("None of the selected models produced any output. Please check your data and model configurations."),
                 type = "warning",
-                confirmButtonText = "OK"
+                confirmButtonText = em_tr("OK")
             )
         }
         

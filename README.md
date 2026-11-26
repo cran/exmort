@@ -2,6 +2,7 @@
 
 <!-- badges: start -->
 [![CRAN status](https://www.r-pkg.org/badges/version/exmort)](https://cran.r-project.org/package=exmort)
+[![Lifecycle: mature](https://img.shields.io/badge/lifecycle-mature-brightgreen.svg)](https://lifecycle.r-lib.org/articles/stages.html#stable)
 [![CRAN downloads](https://cranlogs.r-pkg.org/badges/grand-total/exmort)](https://cran.r-project.org/package=exmort)
 <!-- badges: end -->
 
@@ -28,6 +29,16 @@ Baseline models included:
 
 Documentation: <https://shanlong-who.github.io/exmort/>
 
+Version 0.1.2 also supports selecting one country and one
+cause of death from a monthly workbook. It includes official Australian
+(2015-May 2026) and Philippine (2019-2024) examples, a cause-specific template,
+and separate historical-average and negative-binomial baselines. The seven
+all-cause models and Best Fit remain available. See the
+[cause-specific guide](https://github.com/shanlong-who/exmort/blob/main/inst/app/CAUSE_SPECIFIC.md) for use and data limitations.
+The Philippine example compares 2024 with pandemic-inclusive 2019-2023 history;
+it is not a pre-pandemic counterfactual. The guide reports the held-out
+prediction coverage for each country and model.
+
 ## Guides
 
 | Guide | What you will learn |
@@ -36,8 +47,8 @@ Documentation: <https://shanlong-who.github.io/exmort/>
 | [Preparing data](https://shanlong-who.github.io/exmort/articles/data-preparation.html) | Fill the weekly or monthly workbook and define the event calendar |
 | [Models and interpretation](https://shanlong-who.github.io/exmort/articles/models-and-interpretation.html) | Compare baselines, read uncertainty and explain excess deaths and P-scores |
 
-The website contains documentation. Launch the Shiny calculator from R to
-perform an analysis.
+Open the [browser calculator](https://shanlong-who.github.io/excess-mortality/)
+to try a built-in example, or launch the package locally from R as shown below.
 
 ## Installation
 
@@ -60,6 +71,8 @@ remotes::install_github("shanlong-who/exmort")
 library(exmort)
 run_app()
 ```
+
+In version 0.1.2, select **English** or **简体中文** from **Language / 语言** in the navigation bar. You can switch during an analysis and keep your data, choices and fitted results. Generated reports use English.
 
 The app opens in your default web browser and runs entirely on your machine —
 no data leaves your computer. Built-in example datasets for several countries
@@ -87,3 +100,4 @@ Use RStudio's Stop button or Escape in the console to stop the app.
 ## License
 
 GPL-3. © World Health Organization Regional Office for the Western Pacific.
+

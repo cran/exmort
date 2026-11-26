@@ -1,6 +1,9 @@
 ---
-title: "All-Cause and Excess Mortality Report"
+title: "Mortality Analysis Report"
 params:
+  data_description: ""
+  source_note: ""
+  cause_mode: FALSE
   total_predictions: !r data.frame()
   summary_by_event:  !r data.frame()
   overall_summary:   !r data.frame()
@@ -45,11 +48,20 @@ LABELS <- c(
   LOWER_LIMIT = "Expected (lower)", UPPER_LIMIT = "Expected (upper)",
   TOTAL_DEATHS = "Recorded", TOTAL_EXPECTED = "Expected", TOTAL_EXCESS = "Excess",
   EXCESS_LOWER = "Excess (lower)", EXCESS_UPPER = "Excess (upper)",
-  TOTAL_SE = "SE", P_SCORE = "P-score (%)"
+  TOTAL_SE = "SE", P_SCORE = "P-score (%)", P_LOWER = "P-score (lower)",
+  P_UPPER = "P-score (upper)", COUNTRY = "Country", CAUSE = "Cause", ISO3 = "Country code"
 )
 
 # Format a data frame as a page-width flextable: thousands separators on count
 # columns, one decimal + % on P-score, friendly headers. Works for HTML/PDF/docx.
+format_cause_count <- function(x) {
+  small <- abs(x) < 0.01 & x != 0 & is.finite(x)
+  text <- formatC(x, format = "f", digits = 2, big.mark = ",")
+  text[small] <- formatC(x[small], format = "g", digits = 3)
+  text[is.na(x)] <- ""
+  trimws(text)
+}
+
 ft <- function(df, caption = NULL, drop = character(0)) {
   if (is.null(df) || nrow(df) == 0) {
     return(flextable(data.frame(Note = "No data for this selection.")))
@@ -61,6 +73,13 @@ ft <- function(df, caption = NULL, drop = character(0)) {
       "EXCESS_LOWER", "EXCESS_UPPER"), names(df))
   ftab <- flextable(df)
   for (nc in count_cols) ftab <- colformat_double(ftab, j = nc, digits = 0, big.mark = ",")
+  if (isTRUE(params$cause_mode)) {
+    estimates <- setdiff(count_cols, c("NO_DEATHS", "TOTAL_DEATHS"))
+    if (length(estimates)) {
+      formatters <- setNames(rep(list(format_cause_count), length(estimates)), estimates)
+      ftab <- do.call(flextable::set_formatter, c(list(x = ftab), formatters))
+    }
+  }
   if ("P_SCORE" %in% names(df)) ftab <- colformat_double(ftab, j = "P_SCORE", digits = 1, suffix = "%")
   hl <- LABELS[intersect(names(df), names(LABELS))]
   if (length(hl)) ftab <- set_header_labels(ftab, values = as.list(hl))
@@ -80,7 +99,11 @@ fwd <- function(p) gsub("\\\\", "/", p)  # markdown-safe forward-slash paths
 if (!is.na(params$logo_path) && nzchar(params$logo_path) && file.exists(params$logo_path)) {
   cat(sprintf('\n\n![](%s){width=180px}\n\n', fwd(params$logo_path)))
 }
-cat("# All-Cause and Excess Mortality Report\n\n")
+cat(if (isTRUE(params$cause_mode)) "# Cause-Specific Excess Mortality Report\n\n" else "# All-Cause and Excess Mortality Report\n\n")
+cat(sprintf("**Selected series:** %s\n\n", params$data_description))
+if (nzchar(params$source_note)) cat(sprintf("**Source and interpretation:** %s\n\n", params$source_note))
+if (isTRUE(params$cause_mode)) cat("Death and excess-death bounds are approximate 95% counterfactual count prediction intervals. P-score bounds reflect uncertainty in the expected mean. These estimates do not establish attribution to an event.\n\n")
+if (isTRUE(params$cause_mode) && "Historical Average" %in% params$selected_models) cat("Historical Average is a descriptive seasonal baseline. Its prediction intervals missed many observed months in the example backtest. Check predictive performance before interpreting an interval as a surveillance threshold.\n\n")
 cat(sprintf("**WHO Western Pacific Region** &nbsp;|&nbsp; Generated %s\n\n",
             if (nzchar(params$generated_on)) params$generated_on else format(Sys.Date())))
 cat(sprintf(
@@ -122,7 +145,7 @@ if (nrow(os) > 0 && all(c("TOTAL_EXCESS", "TOTAL_EXPECTED") %in% names(os))) {
            "**%s**, corresponding to an overall **P-score of %s**",
            if (!is.na(pick_model)) ", based on the **%s** model" else "%s",
            ".\n\n"),
-    comma(tot_exc),
+    if (isTRUE(params$cause_mode)) format_cause_count(tot_exc) else comma(tot_exc),
     if (is.na(ps)) "n/a" else sprintf("%.1f%%", ps),
     if (!is.na(pick_model)) pick_model else ""))
 } else {
@@ -141,7 +164,7 @@ ft(params$model_aic, caption = "Model fit — AIC (lower is better; N/A models e
 
 ```{r figures, eval = isTRUE(params$include_plots), results = 'asis'}
 figs <- c(
-  "All-cause mortality: recorded vs expected" = params$fig_acm,
+  "Mortality: recorded vs expected" = params$fig_acm,
   "Excess deaths"                             = params$fig_excess,
   "P-score (excess as % of expected)"         = params$fig_pscore)
 figs <- figs[!is.na(figs) & vapply(figs, function(p) is.character(p) && nzchar(p) && file.exists(p), logical(1))]

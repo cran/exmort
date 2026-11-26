@@ -3,6 +3,7 @@
 # minimum-AIC model as the best fit. Historical Average has no parametric
 # AIC and is shown as N/A; it is excluded from the "Best" determination.
 
+source_module("modules/interface_language.R")
 library(shiny)
 library(DT)
 library(dplyr)
@@ -31,14 +32,15 @@ best_fit_module_ui <- function(id) {
         column(
           12,
           h3("Best Fit by AIC"),
+          textOutput(ns("analysis_context")),
           p(
             "Lower AIC indicates a better in-sample fit on the baseline period. ",
-            "AIC is only comparable across the count-regression models (Negative ",
-            "Binomial and Zero-Inflated Poisson). Historical Average has no ",
-            "parametric likelihood, the Quasi-Poisson family yields no proper ",
-            "AIC, and ARIMA is a Gaussian time-series model whose likelihood is ",
-            "not on the same scale as the count models. These three are marked ",
-            "N/A and excluded from the best-fit selection."
+            "AIC is compared across the count-regression models: Negative ",
+            "Binomial, GAM and Zero-Inflated Poisson. Historical Average, ",
+            "Quasi-Poisson, ARIMA and Karlinsky-Kobak are marked N/A and excluded ",
+            "from this comparison. Cause-specific runs currently offer only one ",
+            "eligible AIC model (Negative Binomial); this does not establish ",
+            "superiority over alternative baselines."
           ),
           br(),
           uiOutput(ns("best_banner")),
@@ -54,6 +56,7 @@ best_fit_module_ui <- function(id) {
 
 best_fit_module_server <- function(id, rv) {
   moduleServer(id, function(input, output, session) {
+      output$analysis_context <- renderText(em_context(rv))
 
     output$has_aic_data <- reactive({
       !is.null(rv$model_aic) && nrow(rv$model_aic) > 0
@@ -62,17 +65,19 @@ best_fit_module_server <- function(id, rv) {
 
     output$best_banner <- renderUI({
       req(rv$model_aic)
-      if (is.na(rv$best_model) || is.null(rv$best_model)) {
+      if (sum(is.finite(rv$model_aic$AIC)) == 1L && isTRUE(is.na(rv$best_model))) {
+        div(class = "alert alert-info", em_label("Only one model has a finite AIC. A comparison requires at least two."))
+      } else if (is.null(rv$best_model) || is.na(rv$best_model)) {
         div(
           class = "alert alert-warning",
-          strong("No best fit available."),
-          " None of the run models produced a finite AIC."
+          strong(em_label("No best fit available.")),
+          em_label(" None of the run models produced a finite AIC.")
         )
       } else {
         div(
           class = "alert alert-success",
-          strong("Best model by AIC: "),
-          rv$best_model
+          strong(em_label("Best model by AIC: ")),
+          em_label(rv$best_model)
         )
       }
     })
@@ -82,11 +87,12 @@ best_fit_module_server <- function(id, rv) {
       df <- rv$model_aic %>%
         mutate(
           AIC = ifelse(is.finite(AIC), round(AIC, 2), NA_real_),
-          Best = ifelse(Best, "Yes", "")
+          Best = ifelse(Best, em_tr("Yes"), ""),
+          Model = em_tr(Model)
         ) %>%
         arrange(is.na(AIC), AIC)
 
-      DT::datatable(
+      em_datatable(
         df,
         options = list(
           dom = "t",
@@ -98,8 +104,8 @@ best_fit_module_server <- function(id, rv) {
         DT::formatStyle(
           "Best",
           target = "row",
-          backgroundColor = DT::styleEqual("Yes", "#dff0d8"),
-          fontWeight = DT::styleEqual("Yes", "bold")
+          backgroundColor = DT::styleEqual(em_tr("Yes"), "#dff0d8"),
+          fontWeight = DT::styleEqual(em_tr("Yes"), "bold")
         )
     })
 
@@ -114,7 +120,7 @@ best_fit_module_server <- function(id, rv) {
     )
 
     observeEvent(input$goto_model_tab, {
-      session$sendCustomMessage("navigateTab", "Model")
+      session$sendCustomMessage("navigateTab", "tab3")
     })
   })
 }
