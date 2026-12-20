@@ -1,6 +1,6 @@
 Package: exmort
 Title: All-Cause and Excess Mortality Calculator
-Version: 0.1.2
+Version: 0.3.1
 Authors@R: c(
     person("Shanlong", "Ding", email = "dings@who.int",
            role = c("aut", "cre")),
@@ -12,39 +12,39 @@ Description: An interactive 'shiny' application that estimates all-cause
     negative-binomial baselines. For all-cause mortality, users supply
     observed deaths and an event calendar (for example
     COVID-19 waves or typhoons); the app fits one or more statistical
-    baseline models (historical average, negative binomial regression,
+    baseline models (historical average, historical average and trend,
+    negative binomial regression,
     quasi-Poisson regression, zero-inflated Poisson regression, ARIMA
     (autoregressive integrated moving average) and SARIMA (seasonal ARIMA)
     models, GAM (generalized additive model) splines, and the model of
-    Karlinsky and Kobak (2021) <doi:10.7554/eLife.69336>) using periods outside
-    the supplied events, estimates expected deaths across the observed
+    Karlinsky and Kobak (2021) <doi:10.7554/eLife.69336>) using eligible periods before
+    the first event, estimates expected deaths across the observed
     series, and reports excess deaths, P-scores (excess deaths as a
-    percentage of expected deaths) and confidence limits with tables, plots
+    percentage of expected deaths) and uncertainty intervals with tables, plots
     and downloadable reports. Launch the application with run_app().
 License: GPL-3
 Encoding: UTF-8
 Language: en-GB
-Imports: base64enc, data.table, dplyr, DT, flextable, forecast,
-        ggplot2, ggrepel, htmltools, ISOweek, jsonlite, kableExtra,
-        knitr, lubridate, mgcv, openxlsx, parallel, plotly, reactable,
-        readxl, RColorBrewer, reshape2, rmarkdown, scales, shiny,
-        shinyalert, shinycssloaders, shinyjs, stringr, tibble, tidyr,
-        withr, zoo
-Suggests: DSIR, officedown, testthat (>= 3.0.0), tinytex
+Imports: base64enc, data.table, dplyr, DT, forecast, ggplot2, ggrepel,
+        htmltools, ISOweek, jsonlite, kableExtra, knitr, lubridate,
+        mgcv, openxlsx, parallel, plotly, reactable, readxl,
+        RColorBrewer, reshape2, rmarkdown, scales, shiny, shinyalert,
+        shinycssloaders, shinyjs, stringr, tibble, tidyr, withr, xml2,
+        zip, zoo
+Suggests: DSIR, testthat (>= 3.0.0), tinytex
 Config/testthat/edition: 3
-SystemRequirements: pandoc (>= 1.14) for report rendering; a LaTeX
-        installation (for example TinyTeX) is required only for PDF
-        reports.
+SystemRequirements: Pandoc (>= 1.14) and a XeLaTeX installation (for
+        example TinyTeX) is required only for PDF reports.
 VignetteBuilder: knitr
 URL: https://github.com/shanlong-who/exmort,
         https://shanlong-who.github.io/exmort/
 BugReports: https://github.com/shanlong-who/exmort/issues
 Config/roxygen2/version: 8.1.0
 NeedsCompilation: no
-Packaged: 2026-11-26 02:41:34 UTC; runner
+Packaged: 2026-12-20 14:19:24 UTC; User
 Author: Shanlong Ding [aut, cre],
   World Health Organization Regional Office for the Western Pacific [cph,
     fnd]
 Maintainer: Shanlong Ding <dings@who.int>
 Repository: CRAN
-Date/Publication: 2026-11-26 03:50:02 UTC
+Date/Publication: 2026-12-20 14:40:02 UTC

@@ -81,11 +81,10 @@ Open **Data → View Data** and inspect the processed mortality table, event
 calendar and merged table. Check the area, age group, sex, year, period and
 death counts. Use **Data Summary** to check the time coverage and totals.
 
-The app attaches an `event_index` to each period. A value of `0` means that
-the period is outside the supplied events. **The current models use these
-non-event rows as their baseline.** This can include data after an event ends.
-Control the input time range and calendar deliberately; there is no separate
-baseline-date selector in this version.
+In **Analysis settings**, apply the COVID-19 preset or edit the baseline
+and event dates. The app marks eligible pre-event rows with `event_index`
+equal to zero. Excluded records remain visible with a blank event index.
+Review the active dates before selecting a model.
 
 ### 3. Run a small model comparison
 
@@ -102,7 +101,7 @@ the data and event definition before adding more models.
 | Tab | What to examine |
 |---|---|
 | Tables | Observed deaths, expected deaths, excess deaths and P-scores for the selected groups and periods |
-| Best Fit | Available AIC values, subject to the comparability limits explained on that page |
+| Model diagnostics | AIC and Delta AIC for comparable count models, with an Excel download |
 | Plots | Expected and observed trajectories, event patterns and summaries |
 | Report | Filters, sections, preview and downloadable report |
 | Methods | Definitions and the methodology material shipped with the app |
@@ -148,12 +147,11 @@ check `rmarkdown::pandoc_available()` in your RStudio session.
 
 | Format | Additional requirement |
 |---|---|
-| HTML | No LaTeX installation |
-| Word (.docx) | The `officedown` package |
-| PDF | A LaTeX installation, such as TinyTeX |
+| HTML | Built in |
+| Word (.docx) | Built in |
+| PDF | Pandoc and XeLaTeX (for example from TinyTeX) |
 
 ```{r report-tools, eval=FALSE}
-install.packages("officedown")
 install.packages("tinytex")
 tinytex::install_tinytex()
 ```

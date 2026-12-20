@@ -60,3 +60,11 @@ event_calendar
 # invalid_counts
 # coverage_summary
 
+## -----------------------------------------------------------------------------
+sample.counts <- data.frame(
+  YEAR = 2024, PERIOD = 1, WM_IDENTIFIER = "Month",
+  AGE_GROUP = c("70-74", "75+"), NO_DEATHS = c(40, 60),
+  POPULATION = c(8000, 9000)
+)
+exmort::aggregate_age_groups(sample.counts, c("70-74", "75+"))
+

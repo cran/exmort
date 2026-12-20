@@ -12,6 +12,19 @@ library(mgcv)
 DOM <- c(31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31)
 MOY <- c("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 
+# Record the observations actually used by a count fit for AIC comparison.
+count_fit_aic <- function(fit, baseline, family) {
+    aic <- tryCatch(as.numeric(stats::AIC(fit)), error = function(e) NA_real_)
+    if (!isTRUE(fit$converged) || !is.finite(aic)) return(NULL)
+
+    rows <- match(rownames(stats::model.frame(fit)), rownames(baseline))
+    if (!length(rows) || anyNA(rows) || length(rows) != stats::nobs(fit)) return(NULL)
+
+    fields <- c("COUNTRY", "AREA", "CAUSE", "SEX", "AGE_GROUP", "YEAR", "PERIOD", "NO_DEATHS")
+    keys <- as.data.frame(baseline)[rows, fields, drop = FALSE]
+    list(aic = aic, rows = do.call(paste, c(keys, sep = "\r")), family = family)
+}
+
 # 1. Date calculation.
 # The continuous DATE index is anchored to the first year in the data
 # (min(YEAR)) rather than a hardcoded 2015. The old `src$YEAR - 2014` indexing
@@ -97,7 +110,7 @@ finalize_output <- function(out_data, wm_ident, model_type = "Generic") {
 
     # 继续处理
     out_data <- out_data %>%
-        melt(id.vars = c("COUNTRY", "ISO3", "WM_IDENTIFIER", "YEAR", "PERIOD",
+        reshape2::melt(id.vars = c("COUNTRY", "ISO3", "WM_IDENTIFIER", "YEAR", "PERIOD",
                         "SEX", "AGE_GROUP", "AREA", "CAUSE", "DATE_TO_SPECIFY_WEEK",
                         "SE_IDENTIFIER", "LOWER_LIMIT", "UPPER_LIMIT", "EXCESS_DEATHS",
                         "event_name", "event_index")) %>%
@@ -181,15 +194,15 @@ calculate_summary_by_event <- function(out_data) {
             group_by(COUNTRY, ISO3, WM_IDENTIFIER, SEX, AGE_GROUP, AREA, CAUSE, event_index, event_name) %>%
             reframe(
                 TOTAL_DEATHS = sum(NO_DEATHS, na.rm = TRUE),
-                TOTAL_EXPECTED = sum(EXP_DEATHS, na.rm = TRUE),
-                TOTAL_EXCESS = sum(NO_DEATHS - EXP_DEATHS, na.rm = TRUE),
-                # 从置信区间反向计算标准误差并计算总方差
-                TOTAL_SE = sqrt(sum(((UPPER_LIMIT - LOWER_LIMIT) / (1.96*2))^2, na.rm = TRUE))
+                TOTAL_EXPECTED = sum(EXP_DEATHS),
+                TOTAL_EXCESS = sum(NO_DEATHS - EXP_DEATHS),
+                # Marginal limits cannot identify uncertainty for a sum.
+                TOTAL_SE = NA_real_
             ) %>%
             mutate(
                 EXCESS_LOWER = TOTAL_EXCESS - 1.96 * TOTAL_SE,
                 EXCESS_UPPER = TOTAL_EXCESS + 1.96 * TOTAL_SE,
-                P_SCORE = 100 * TOTAL_EXCESS / TOTAL_EXPECTED
+                P_SCORE = ifelse(TOTAL_EXPECTED > 0, 100 * TOTAL_EXCESS / TOTAL_EXPECTED, NA_real_)
             )
 
         message("[DEBUG] calculate_summary_by_event completed with result dimensions: ", nrow(summary_by_event), " x ", ncol(summary_by_event))
@@ -261,15 +274,15 @@ calculate_overall_summary <- function(out_data) {
             group_by(COUNTRY, ISO3, WM_IDENTIFIER, SEX, AGE_GROUP, AREA, CAUSE) %>%
             reframe(
                 TOTAL_DEATHS = sum(NO_DEATHS, na.rm = TRUE),
-                TOTAL_EXPECTED = sum(EXP_DEATHS, na.rm = TRUE),
-                TOTAL_EXCESS = sum(NO_DEATHS - EXP_DEATHS, na.rm = TRUE),
-                # 从置信区间反向计算标准误差并计算总方差
-                TOTAL_SE = sqrt(sum(((UPPER_LIMIT - LOWER_LIMIT) / (2*1.96))^2, na.rm = TRUE))
+                TOTAL_EXPECTED = sum(EXP_DEATHS),
+                TOTAL_EXCESS = sum(NO_DEATHS - EXP_DEATHS),
+                # Marginal limits cannot identify uncertainty for a sum.
+                TOTAL_SE = NA_real_
             ) %>%
             mutate(
                 EXCESS_LOWER = TOTAL_EXCESS - 1.96 * TOTAL_SE,
                 EXCESS_UPPER = TOTAL_EXCESS + 1.96 * TOTAL_SE,
-                P_SCORE = 100 * TOTAL_EXCESS / TOTAL_EXPECTED,
+                P_SCORE = ifelse(TOTAL_EXPECTED > 0, 100 * TOTAL_EXCESS / TOTAL_EXPECTED, NA_real_),
                 event_name = "All Events",
                 event_index = "999"
             )

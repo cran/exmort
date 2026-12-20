@@ -27,7 +27,6 @@ template_dir <- system.file("app", "XLSX", package = "exmort")
 list.files(template_dir, pattern = "^Data_Entry_Template_.*\\.xlsx$")
 
 ## ----report-tools, eval=FALSE-------------------------------------------------
-# install.packages("officedown")
 # install.packages("tinytex")
 # tinytex::install_tinytex()
 

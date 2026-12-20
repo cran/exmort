@@ -124,10 +124,8 @@ overlapping event totals, or a Total category together with its components.
 
 ## Review the baseline first
 
-In the current implementation, each model uses non-event observations
-(`event_index == "0"`) as the baseline. The input workbook and event
-calendar determine which rows enter that baseline, including unlabelled
-periods after an event. See
+Only eligible pre-event observations train the models. Review the active
+dates including optional exclusions. See
 [Preparing mortality data and event calendars](data-preparation.html).
 
 Before comparing models, check whether baseline coverage, definitions and
@@ -142,12 +140,13 @@ A good statistical fit cannot correct these issues by itself.
 
 ## The model menu
 
-The **Model** tab offers seven model families. Historical Average and
+The **Model** tab offers eight model families. Historical Average and
 Negative Binomial Regression are selected by default.
 
 | Model | Baseline representation | What to examine |
 |---|---|---|
 | Historical Average | Average deaths for comparable periods in the baseline | Whether the historical level remains plausible when mortality trends change |
+| Historical Average and Trend Model | Historical average with a linear time trend | Sensitivity to the fitted trend and the baseline period |
 | Negative Binomial Regression | A count model allowing overdispersion, with trend and seasonal terms | Trend extrapolation, baseline length and dispersion |
 | Quasi-Poisson Model | A Poisson mean model with an estimated dispersion factor | Mean structure and uncertainty; a proper likelihood AIC is unavailable |
 | Zero Inflated Poisson Model | Separate zero and count components | Whether excess zeros have a substantive explanation |
@@ -160,10 +159,27 @@ Check run messages and inspect each expected trajectory. Add models to
 answer a specific sensitivity question, rather than assuming that more
 models automatically make the estimate stronger.
 
-## Use the Best Fit tab carefully
+## Evaluate historical performance
 
-**Best Fit** displays AIC values when the app considers them comparable.
-Historical Average, Quasi-Poisson, ARIMA/SARIMA and Karlinsky-Kobak are
+Use the comparison panel to predict one, two or three years after at least
+three complete training years. Each origin moves forward one year. Up to
+three tests are evaluated. Positive bias means overprediction. MASE scales
+absolute error by the typical seasonal difference in the training data.
+Lag1 describes correlation between consecutive forecast errors.
+
+Recommendations require at least two complete tests and two candidate models
+with empirical coverage of at least 80 percent for nominal 95 percent
+intervals. The app highlights candidates within 5 percent of the smallest
+eligible mean absolute cumulative error. These are screening heuristics,
+not statistical guarantees. Inspect interval widths and bias. Overlapping
+test windows are dependent. Compare alternative baseline starts using
+the same event dates.
+
+## Compare count models using AIC
+
+The **Model** tab displays available AIC values and offers an Excel download.
+Historical Average, Historical Average and Trend, Quasi-Poisson,
+ARIMA/SARIMA and Karlinsky-Kobak are
 excluded from the count-model AIC comparison in the current code. Available
 count-model AIC values can include Negative Binomial, Zero Inflated Poisson
 and GAM results.
@@ -190,11 +206,15 @@ the lower expected limit for the upper excess bound. This treats the
 observed count as fixed and does not capture uncertainty about registration
 completeness.
 
-For cumulative estimates, dependence between periods matters. Check the
-app's aggregation method before interpreting a cumulative interval; adding
-period limits is not generally a joint interval calculation. The limits
-also do not include every source of uncertainty about the baseline,
-reporting delays or the choice of model.
+The calculator sums 1,000 simulated paths before taking quantiles. Regression
+models share coefficient draws across periods. Dispersion estimates are
+treated as fixed. The quasi-Poisson model uses a moment-matched approximation.
+Historical averages use shared seasonal means with independent innovations.
+ARIMA simulates forward from the fitted series, retaining gaps in the
+forecast horizon. A discontinuous training series cannot fit ARIMA.
+P-score limits use uncertainty in expected means and are unavailable for
+ARIMA or an undefined denominator. The intervals exclude uncertainty from
+reporting delays and model selection.
 
 ## Compare sensitivity and explain the finding
 

@@ -39,6 +39,7 @@ normalize_mortality_data <- function(data, area = "National level") {
   if (anyNA(data$WM_IDENTIFIER) || dplyr::n_distinct(data$WM_IDENTIFIER) != 1L) stop("Use one frequency per workbook: Month or Week.")
   limit <- if (data$WM_IDENTIFIER[1] == "Month") 12 else 53
   if (any(data$PERIOD != floor(data$PERIOD) | data$PERIOD < 1 | data$PERIOD > limit)) stop("PERIOD is outside the selected frequency.")
+  if (data$WM_IDENTIFIER[1] == "Week" && any(data$PERIOD == 53 & lubridate::isoweek(as.Date(sprintf("%04d-12-28", data$YEAR))) != 53)) stop("Invalid ISO week for this year.")
   counts <- data$NO_DEATHS
   if (any(!is.na(counts) & (!is.finite(counts) | counts < 0 | counts != floor(counts)))) {
     stop("NO_DEATHS must contain non-negative whole counts or blank missing values.")
@@ -73,8 +74,13 @@ read_mortality_sheet <- function(path, sheet) {
   valid_time <- is.finite(periods) & periods >= 1 & periods <= if (weekly) 53 else 12
   time_columns <- time_columns[valid_time]
   periods <- periods[valid_time]
-  metadata <- intersect(which(header %in% c("AGE_GROUP", "SEX", "CAUSE", "COUNTRY", "ISO3", "AREA")), seq_len(ncol(raw)))
+  metadata <- which(header %in% c("AGE_GROUP", "AGE_LOWER", "AGE_UPPER", "SEX",
+                                  "CAUSE", "COUNTRY", "ISO3", "AREA", "SOURCE", "DATA_SOURCE", "SOURCE_ID"))
   rows <- seq.int(first_data_row, nrow(raw))
+  # Resolve merged labels before dropping rows with no observations. Otherwise
+  # an empty first sex row can assign the preceding age label to its siblings.
+  age.column <- match("AGE_GROUP", header)
+  if (!is.na(age.column)) raw[[age.column]][rows] <- zoo::na.locf(raw[[age.column]][rows], na.rm = FALSE)
   values <- as.matrix(raw[rows, time_columns, drop = FALSE])
   keep_rows <- rowSums(!is.na(values) & trimws(as.character(values)) != "") > 0
   rows <- rows[keep_rows]
@@ -87,8 +93,13 @@ read_mortality_sheet <- function(path, sheet) {
                WM_IDENTIFIER = if (weekly) "Week" else "Month", check.names = FALSE)
   })
   data <- bind_rows(parts)
-  # Legacy templates merge age labels across the sex rows.
-  if ("AGE_GROUP" %in% names(data)) data <- tidyr::fill(data, AGE_GROUP)
+  # This historical national workbook totals the 21 known-age bands. Its
+  # official source also records deaths of unknown age outside that subtotal.
+  if (identical(sheet, "National level") && "AGE_GROUP" %in% names(data) &&
+      ">=100" %in% data$AGE_GROUP &&
+      identical(unname(tools::md5sum(path)), "812712f7cd284e3f935fb81f7546a0ec")) {
+    data$AGE_GROUP[tolower(data$AGE_GROUP) == "total"] <- "Total (known ages only)"
+  }
   normalize_mortality_data(data, sheet)
 }
 
@@ -97,8 +108,24 @@ mortality_sheet_names <- function(path) {
   sheets[!grepl("^(instructions?|sources?|notes?|metadata|events?)([ (].*)?$", sheets, ignore.case = TRUE)]
 }
 
-builtin_mortality_registry <- function() {
-  c("Australia" = "Australia_built_in_data.xlsx", "Japan" = "Japan_built_in_data.xlsx",
+wpr_app_catalog <- function() {
+  utils::read.csv(file.path("XLSX", "public", "catalog.csv"), stringsAsFactors = FALSE, na.strings = "")
+}
+
+builtin_mortality_registry <- function(collection = "all") {
+  catalog.path <- file.path("XLSX", "public", "catalog.csv")
+  public <- character()
+  if (file.exists(catalog.path)) {
+    catalog <- wpr_app_catalog()
+    available <- catalog[!is.na(catalog$File), ]
+    if (collection != "all") available <- available[available$Collection == collection, ]
+    if (nrow(available)) {
+      labels <- paste0(available$Country, " (", available$First, " to ", available$Last, ")")
+      public <- stats::setNames(file.path("public", available$File), labels)
+    }
+  }
+  if (!collection %in% c("all", "examples")) return(public)
+  c(public, "Australia" = "Australia_built_in_data.xlsx", "Japan" = "Japan_built_in_data.xlsx",
     "Republic of Korea" = "Republic_of_Korea_built_in_data.xlsx", "New Zealand" = "New_Zealand_built_in_data.xlsx",
     "Philippines" = "Philippines_built_in_data.xlsx",
     "Australia: monthly causes of death" = "Australia_cause_monthly.xlsx",
@@ -112,7 +139,7 @@ builtin_mortality_path <- function(name) {
 }
 
 clear_mortality_results <- function(rv) {
-  for (field in c("total_prediction", "plot_time_data", "summary_by_event", "overall_summary", "model_aic", "best_model")) rv[[field]] <- NULL
+  for (field in c("total_prediction", "plot_time_data", "summary_by_event", "overall_summary", "model_aic", "best_model", "fit_status", "review")) rv[[field]] <- NULL
 }
 
 mortality_source_note <- function(path) {

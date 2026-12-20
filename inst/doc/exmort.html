@@ -391,12 +391,11 @@ analysis.</p>
 mortality table, event calendar and merged table. Check the area, age
 group, sex, year, period and death counts. Use <strong>Data
 Summary</strong> to check the time coverage and totals.</p>
-<p>The app attaches an <code>event_index</code> to each period. A value
-of <code>0</code> means that the period is outside the supplied events.
-<strong>The current models use these non-event rows as their
-baseline.</strong> This can include data after an event ends. Control
-the input time range and calendar deliberately; there is no separate
-baseline-date selector in this version.</p>
+<p>In <strong>Analysis settings</strong>, apply the COVID-19 preset or
+edit the baseline and event dates. The app marks eligible pre-event rows
+with <code>event_index</code> equal to zero. Excluded records remain
+visible with a blank event index. Review the active dates before
+selecting a model.</p>
 </div>
 <div id="run-a-small-model-comparison" class="section level3">
 <h3>3. Run a small model comparison</h3>
@@ -429,9 +428,9 @@ models.</p>
 selected groups and periods</td>
 </tr>
 <tr class="even">
-<td>Best Fit</td>
-<td>Available AIC values, subject to the comparability limits explained
-on that page</td>
+<td>Model diagnostics</td>
+<td>AIC and Delta AIC for comparable count models, with an Excel
+download</td>
 </tr>
 <tr class="odd">
 <td>Plots</td>
@@ -467,7 +466,7 @@ review the preview, then click <strong>Download Report</strong>.</p>
 version, date of analysis and exported results together. These make a
 rerun possible.</p>
 <div class="sourceCode" id="cb6"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb6-1"><a href="#cb6-1" tabindex="-1"></a><span class="fu">packageVersion</span>(<span class="st">&quot;exmort&quot;</span>)</span>
-<span id="cb6-2"><a href="#cb6-2" tabindex="-1"></a><span class="co">#&gt; [1] &#39;0.1.2&#39;</span></span></code></pre></div>
+<span id="cb6-2"><a href="#cb6-2" tabindex="-1"></a><span class="co">#&gt; [1] &#39;0.3.1&#39;</span></span></code></pre></div>
 </div>
 </div>
 <div id="prepare-your-own-workbook" class="section level2">
@@ -498,21 +497,20 @@ RStudio session.</p>
 <tbody>
 <tr class="odd">
 <td>HTML</td>
-<td>No LaTeX installation</td>
+<td>Built in</td>
 </tr>
 <tr class="even">
 <td>Word (.docx)</td>
-<td>The <code>officedown</code> package</td>
+<td>Built in</td>
 </tr>
 <tr class="odd">
 <td>PDF</td>
-<td>A LaTeX installation, such as TinyTeX</td>
+<td>Pandoc and XeLaTeX (for example from TinyTeX)</td>
 </tr>
 </tbody>
 </table>
-<div class="sourceCode" id="cb8"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb8-1"><a href="#cb8-1" tabindex="-1"></a><span class="fu">install.packages</span>(<span class="st">&quot;officedown&quot;</span>)</span>
-<span id="cb8-2"><a href="#cb8-2" tabindex="-1"></a><span class="fu">install.packages</span>(<span class="st">&quot;tinytex&quot;</span>)</span>
-<span id="cb8-3"><a href="#cb8-3" tabindex="-1"></a>tinytex<span class="sc">::</span><span class="fu">install_tinytex</span>()</span></code></pre></div>
+<div class="sourceCode" id="cb8"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb8-1"><a href="#cb8-1" tabindex="-1"></a><span class="fu">install.packages</span>(<span class="st">&quot;tinytex&quot;</span>)</span>
+<span id="cb8-2"><a href="#cb8-2" tabindex="-1"></a>tinytex<span class="sc">::</span><span class="fu">install_tinytex</span>()</span></code></pre></div>
 <p>Install the extra tools only for the formats you plan to use. HTML is
 a useful first check when a Word or PDF download fails.</p>
 </div>

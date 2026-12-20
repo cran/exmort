@@ -1,3 +1,44 @@
+# exmort 0.3.1
+
+- Extend the bundled monthly mortality series for Mongolia through November 2026
+  and update its source catalogue entry.
+
+# exmort 0.3.0
+
+- Set an independent pre-event training window, optionally omit an interval,
+  and inspect the dates before fitting. The COVID-19 preset uses available
+  2015-2019 history and 2020-2022 event data. The workbook example remains a
+  demonstration until the user selects a study design.
+- Validate selected models on up to three rolling windows of one to three
+  years. Review absolute cumulative error, MAE, bias, coverage, width, MASE
+  and lag-one forecast error correlation. Compare later baseline starts with
+  the event held fixed. AIC remains a diagnostic for comparable count fits.
+- Explore a single model, compare lines or view separate panels. Export
+  model status and the latest comparison with the AIC workbook.
+- Preserve week 53, validate seasons and event counts, and flag Poisson
+  fallback. Death totals use identical periods. Cumulative prediction limits
+  use simulated trajectories. P-score limits use expected-mean uncertainty
+  where available. Predictions from the monthly NB engine now use fitted
+  means and predictive quantiles, so earlier results may change.
+
+# exmort 0.2.0
+
+- Explore ten default national monthly mortality datasets and two supplementary
+  series for Indonesia and Niue. The source catalogue covers 28 Western Pacific
+  countries, including historical records for the Cook Islands, Fiji, Samoa
+  and Tonga. Use `wpr_mortality_catalog()` and `wpr_mortality_data()` offline.
+  The Japan series includes official totals and deaths of unknown age.
+
+- Combine observed deaths across non-overlapping age bands before fitting a
+  baseline, using the model tab or `aggregate_age_groups()`. Age shortcuts
+  require complete coverage. Rates require a complete population denominator.
+
+- Edit events, compare eight all-cause baseline models and inspect model
+  diagnostics and event plots. Download model AIC in Excel and export a report
+  in HTML, Word or PDF.
+- Find major changes by version on the calculator overview in English and
+  Simplified Chinese.
+
 # exmort 0.1.2
 
 * Added an English and Simplified Chinese interface with an in-session language selector.
